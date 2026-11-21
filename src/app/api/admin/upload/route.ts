@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import sharp from "sharp";
 import { put } from "@vercel/blob";
+import { randomBytes } from "crypto";
 import path from "path";
 import fs from "fs/promises";
 
 export const runtime = "nodejs";
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 export async function POST(request: Request) {
   try {
@@ -34,6 +37,20 @@ export async function POST(request: Request) {
       );
     }
 
+    if (file.size === 0) {
+      return NextResponse.json(
+        { error: "ملف الصورة المختار فارغ." },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        { error: "حجم الصورة كبير جداً، الحد الأقصى المسموح به هو 10 ميجابايت." },
+        { status: 400 }
+      );
+    }
+
     const arrayBuffer = await file.arrayBuffer();
     const inputBuffer = Buffer.from(arrayBuffer);
 
@@ -48,12 +65,14 @@ export async function POST(request: Request) {
       .webp({ quality: 82, effort: 4 })
       .toBuffer();
 
-    const timestamp = Date.now();
-    const safeBaseName = file.name
-      .replace(/\.[^.]+$/, "")
-      .replace(/[^a-zA-Z0-9_-]/g, "-")
-      .slice(0, 30) || "article-image";
-    const filename = `${safeBaseName}-${timestamp}.webp`;
+    const safeBaseName =
+      file.name
+        .replace(/\.[^.]+$/, "")
+        .replace(/[^a-zA-Z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 30) || "article-image";
+    const uniqueSuffix = `${Date.now()}-${randomBytes(4).toString("hex")}`;
+    const filename = `${safeBaseName}-${uniqueSuffix}.webp`;
 
     if (process.env.BLOB_READ_WRITE_TOKEN) {
       const blob = await put(`articles/${filename}`, optimizedBuffer, {

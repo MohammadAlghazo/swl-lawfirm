@@ -1,7 +1,9 @@
 "use client";
 
 import { validateAdminForm } from "@/lib/form-validation";
-import { useState, useRef } from "react";
+import { isValidCoverImageUrl, isGoogleDriveShareUrl } from "@/lib/article-validation";
+import { useState, useRef, useMemo } from "react";
+import type Quill from "quill";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
@@ -47,9 +49,17 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isLoading) return;
+    if (isLoading || isUploading) return;
     const validationError = validateAdminForm(e, "admin-form-error");
     if (validationError) { setError(validationError); return; }
+    if (!isValidCoverImageUrl(formData.coverImage)) {
+      setError("رابط صورة الغلاف غير صالح. يرجى إدخال رابط يبدأ بـ https:// أو رفع صورة.");
+      return;
+    }
+    if (formData.coverImage && isGoogleDriveShareUrl(formData.coverImage)) {
+      setError("روابط جوجل درايف غير مدعومة مباشرة؛ يرجى رفع صورة الغلاف من جهازك.");
+      return;
+    }
     setIsLoading(true);
     setError("");
 
@@ -170,14 +180,69 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
   };
 
   const handleManualUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
+    const val = e.target.value.trim();
+    const lower = val.toLowerCase();
     setFormData((prev) => ({ ...prev, coverImage: val }));
-    if (val.includes("drive.google.com")) {
+    setCompressionStats(null);
+    if (isGoogleDriveShareUrl(val) || lower.includes("drive.google.com")) {
       setUploadError("تنبيه: روابط جوجل درايف غير مدعومة مباشرة في المتصفح؛ يرجى رفع ملف الصورة من جهازك بالأعلى للحصول على أفضل سرعة ودقة.");
+    } else if (lower.startsWith("blob:") || lower.startsWith("javascript:") || lower.startsWith("data:")) {
+      setUploadError("تنبيه: لا يمكن استخدام روابط blob أو javascript أو data كصورة غلاف.");
+    } else if (val && !isValidCoverImageUrl(val)) {
+      setUploadError("صيغة الرابط غير صالحة. يرجى إدخال رابط يبدأ بـ https:// أو مساراً يبدأ بـ /.");
     } else {
       setUploadError("");
     }
   };
+
+  const quillModules = useMemo(
+    () => ({
+      toolbar: {
+        container: [
+          [{ header: [1, 2, 3, false] }],
+          ["bold", "italic", "underline", "strike"],
+          [{ list: "ordered" }, { list: "bullet" }],
+          [{ align: [] }],
+          ["link", "image"],
+          ["clean"],
+        ],
+        handlers: {
+          image(this: { quill: Quill }) {
+            const quill = this.quill;
+            const input = document.createElement("input");
+            input.setAttribute("type", "file");
+            input.setAttribute("accept", "image/jpeg,image/png,image/webp,image/avif");
+            input.onchange = async () => {
+              const file = input.files?.[0];
+              if (!file || !file.type.startsWith("image/")) return;
+              setError("");
+              try {
+                const compression = await compressImageOnClient(file, 1400, 900, 0.82);
+                const uploadBody = new FormData();
+                uploadBody.append("file", compression.file);
+                const response = await fetch("/api/admin/upload", {
+                  method: "POST",
+                  body: uploadBody,
+                });
+                const data = await response.json();
+                if (!response.ok || typeof data.url !== "string") {
+                  throw new Error(data.error || "فشل رفع الصورة");
+                }
+                const range = quill.getSelection(true);
+                const insertIndex = range ? range.index : quill.getLength();
+                quill.insertEmbed(insertIndex, "image", data.url, "user");
+                quill.setSelection(insertIndex + 1, 0, "user");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "تعذر رفع صورة المحتوى");
+              }
+            };
+            input.click();
+          },
+        },
+      },
+    }),
+    []
+  );
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -230,16 +295,7 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
                   value={formData.content} 
                   onChange={(content) => setFormData({ ...formData, content })}
                   className="article-editor"
-                  modules={{
-                    toolbar: [
-                      [{ 'header': [1, 2, 3, false] }],
-                      ['bold', 'italic', 'underline', 'strike'],
-                      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-                      [{ 'align': [] }],
-                      ['link', 'image'],
-                      ['clean']
-                    ]
-                  }}
+                  modules={quillModules}
                 />
               </div>
             </div>
@@ -264,11 +320,16 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
 
               <button
                 type="submit"
-                disabled={isLoading}
-                className="flex w-full justify-center items-center gap-2 rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white hover:bg-navy-light transition-all disabled:opacity-70"
+                disabled={isLoading || isUploading}
+                className="flex w-full justify-center items-center gap-2 rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white hover:bg-navy-light transition-all disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
+                ) : isUploading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>جاري رفع الصورة...</span>
+                  </>
                 ) : (
                   <>
                     <Save className="w-5 h-5" />
@@ -314,6 +375,7 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
                           onClick={() => {
                             setFormData((prev) => ({ ...prev, coverImage: "" }));
                             setCompressionStats(null);
+                            setUploadError("");
                           }}
                           disabled={isUploading}
                           className="px-3.5 py-2 rounded-lg bg-red-600 text-white text-xs font-bold shadow-sm hover:bg-red-700 transition-all flex items-center gap-1.5 active:scale-95"
@@ -322,6 +384,12 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
                           <span>إزالة</span>
                         </button>
                       </div>
+                      {isUploading && (
+                        <div className="absolute inset-0 bg-white/85 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2 z-10">
+                          <Loader2 className="w-7 h-7 text-[#B08D57] animate-spin" />
+                          <p className="text-xs font-bold text-navy">{uploadProgressText}</p>
+                        </div>
+                      )}
                     </div>
 
                     {compressionStats && (
@@ -406,11 +474,11 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
                           <ImageIcon className="h-4 w-4 text-gray-400" />
                         </div>
                         <input
-                          type="url"
+                          type="text"
                           value={formData.coverImage}
                           onChange={handleManualUrlChange}
                           className="w-full rounded-lg border border-gray-300 py-2 pl-3 pr-10 text-xs focus:ring-2 focus:ring-gold outline-none"
-                          placeholder="https://..."
+                          placeholder="https://... أو /uploads/articles/..."
                           dir="ltr"
                         />
                       </div>

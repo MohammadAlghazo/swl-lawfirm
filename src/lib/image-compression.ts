@@ -1,9 +1,14 @@
 export interface CompressionResult {
   file: File;
-  previewUrl: string;
   originalSize: number;
   compressedSize: number;
   savingsPercent: number;
+}
+
+function extensionForMime(mimeType: string): string {
+  if (mimeType === "image/webp") return ".webp";
+  if (mimeType === "image/png") return ".png";
+  return ".jpg";
 }
 
 export async function compressImageOnClient(
@@ -47,18 +52,19 @@ export async function compressImageOnClient(
             return reject(new Error("Image compression failed"));
           }
 
-          const newFileName = file.name.replace(/\.[^.]+$/, "") + ".webp";
-          const compressedFile = new File([blob], newFileName, { type: "image/webp" });
+          const mimeType = blob.type || "image/webp";
+          const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+          const compressedFile = new File([blob], baseName + extensionForMime(mimeType), {
+            type: mimeType,
+          });
           const compressedSize = blob.size;
           const savingsPercent = Math.max(
             0,
             Math.round(((originalSize - compressedSize) / originalSize) * 100)
           );
-          const previewUrl = URL.createObjectURL(blob);
 
           resolve({
             file: compressedFile,
-            previewUrl,
             originalSize,
             compressedSize,
             savingsPercent,

@@ -1,7 +1,9 @@
 import { sanitizeArticleHtml } from "@/lib/article-html";
+import { isValidCoverImageUrl } from "@/lib/article-validation";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { revalidatePath } from "next/cache";
 
 export async function DELETE(
   request: Request,
@@ -19,7 +21,7 @@ export async function DELETE(
     }
 
     const existingArticle = await prisma.article.findUnique({
-      where: { id: articleId }
+      where: { id: articleId },
     });
 
     if (!existingArticle) {
@@ -27,8 +29,12 @@ export async function DELETE(
     }
 
     await prisma.article.delete({
-      where: { id: articleId }
+      where: { id: articleId },
     });
+
+    revalidatePath("/");
+    revalidatePath("/blog", "layout");
+    revalidatePath("/sitemap.xml");
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
@@ -54,12 +60,35 @@ export async function PUT(
 
     const { title, slug, excerpt, content, coverImage, published } = await request.json();
 
-    if (typeof title !== "string" || !title.trim() || typeof slug !== "string" || !/^[\p{L}\p{N}_-]+$/u.test(slug) || typeof content !== "string" || !content.trim()) {
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof slug !== "string" ||
+      !/^[\p{L}\p{N}_-]+$/u.test(slug) ||
+      typeof content !== "string" ||
+      !content.trim()
+    ) {
       return NextResponse.json({ error: "يرجى تعبئة جميع الحقول المطلوبة" }, { status: 400 });
     }
 
+    if (!isValidCoverImageUrl(coverImage)) {
+      return NextResponse.json(
+        { error: "رابط صورة الغلاف غير صالح. يرجى إدخال رابط يبدأ بـ https:// أو رفع صورة." },
+        { status: 400 }
+      );
+    }
+
+    const currentArticle = await prisma.article.findUnique({
+      where: { id: articleId },
+      select: { id: true },
+    });
+
+    if (!currentArticle) {
+      return NextResponse.json({ error: "المقال غير موجود" }, { status: 404 });
+    }
+
     const existingSlugArticle = await prisma.article.findUnique({
-      where: { slug }
+      where: { slug },
     });
 
     if (existingSlugArticle && existingSlugArticle.id !== articleId) {
@@ -71,15 +100,18 @@ export async function PUT(
       data: {
         title,
         slug,
-        excerpt,
+        excerpt: typeof excerpt === "string" ? excerpt.trim() || null : null,
         content: sanitizeArticleHtml(content),
-        coverImage: coverImage || null,
-        published,
-      }
+        coverImage: typeof coverImage === "string" && coverImage.trim() ? coverImage.trim() : null,
+        published: Boolean(published),
+      },
     });
 
-    return NextResponse.json({ success: true, article: updatedArticle }, { status: 200 });
+    revalidatePath("/");
+    revalidatePath("/blog", "layout");
+    revalidatePath("/sitemap.xml");
 
+    return NextResponse.json({ success: true, article: updatedArticle }, { status: 200 });
   } catch (error) {
     console.error("Update Article Error:", error);
     return NextResponse.json({ error: "حدث خطأ أثناء تحديث المقال" }, { status: 500 });

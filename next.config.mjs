@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone",
   htmlLimitedBots: /.*/,
   distDir: process.env.NEXT_DIST_DIR || ".next",
   images: {
@@ -11,7 +12,6 @@ const nextConfig = {
 
   // Compress responses
   compress: true,
-
 };
 
 export default nextConfig;
