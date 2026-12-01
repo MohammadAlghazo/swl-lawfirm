@@ -1,5 +1,5 @@
 import { sanitizeArticleHtml } from "@/lib/article-html";
-import { isValidCoverImageUrl } from "@/lib/article-validation";
+import { isValidCoverImageUrl, isValidArticleSlug } from "@/lib/article-validation";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -18,11 +18,19 @@ export async function POST(request: Request) {
       typeof title !== "string" ||
       !title.trim() ||
       typeof slug !== "string" ||
-      !/^[\p{L}\p{N}_-]+$/u.test(slug) ||
+      !slug.trim() ||
       typeof content !== "string" ||
       !content.trim()
     ) {
       return NextResponse.json({ error: "يرجى تعبئة جميع الحقول المطلوبة" }, { status: 400 });
+    }
+
+    const normalizedSlug = slug.trim();
+    if (!isValidArticleSlug(normalizedSlug)) {
+      return NextResponse.json(
+        { error: "رابط المقال (Slug) غير صالح: يجب أن يحتوي على حروف وأرقام وشرطات (-) فقط بدون مسافات أو علامات ترقيم (مثل ؟ أو :)." },
+        { status: 400 }
+      );
     }
 
     if (!isValidCoverImageUrl(coverImage)) {
@@ -33,7 +41,7 @@ export async function POST(request: Request) {
     }
 
     const existingArticle = await prisma.article.findUnique({
-      where: { slug },
+      where: { slug: normalizedSlug },
     });
 
     if (existingArticle) {
@@ -42,8 +50,8 @@ export async function POST(request: Request) {
 
     const article = await prisma.article.create({
       data: {
-        title,
-        slug,
+        title: title.trim(),
+        slug: normalizedSlug,
         excerpt: typeof excerpt === "string" ? excerpt.trim() || null : null,
         content: sanitizeArticleHtml(content),
         coverImage: typeof coverImage === "string" && coverImage.trim() ? coverImage.trim() : null,

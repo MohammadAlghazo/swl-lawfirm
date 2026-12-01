@@ -20,3 +20,17 @@ export function isGoogleDriveShareUrl(url: string): boolean {
     return false;
   }
 }
+
+export function generateArticleSlug(title: string): string {
+  return title
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .trim()
+    .replace(/[\s_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function isValidArticleSlug(slug: unknown): slug is string {
+  return typeof slug === "string" && /^[\p{L}\p{N}_-]+$/u.test(slug.trim());
+}

@@ -1,7 +1,12 @@
 "use client";
 
 import { validateAdminForm } from "@/lib/form-validation";
-import { isValidCoverImageUrl, isGoogleDriveShareUrl } from "@/lib/article-validation";
+import {
+  isValidCoverImageUrl,
+  isGoogleDriveShareUrl,
+  generateArticleSlug,
+  isValidArticleSlug,
+} from "@/lib/article-validation";
 import { useState, useRef, useMemo } from "react";
 import type Quill from "quill";
 import dynamic from "next/dynamic";
@@ -52,6 +57,11 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
     if (isLoading || isUploading) return;
     const validationError = validateAdminForm(e, "admin-form-error");
     if (validationError) { setError(validationError); return; }
+    const cleanSlug = formData.slug.trim();
+    if (!isValidArticleSlug(cleanSlug)) {
+      setError("رابط المقال (Slug) يجب أن يحتوي على حروف وأرقام وشرطات (-) فقط بدون علامات ترقيم مثل (؟ ، :) أو مسافات.");
+      return;
+    }
     if (!isValidCoverImageUrl(formData.coverImage)) {
       setError("رابط صورة الغلاف غير صالح. يرجى إدخال رابط يبدأ بـ https:// أو رفع صورة.");
       return;
@@ -72,7 +82,11 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
       const response = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          title: formData.title.trim(),
+          slug: cleanSlug,
+        }),
       });
 
       const data = await response.json();
@@ -89,21 +103,13 @@ export default function ArticleEditor({ initialData }: { initialData?: { id: num
     }
   };
 
-  const generateSlug = (title: string) => {
-    return title
-      .toLowerCase()
-      .replace(/[^\w\s\u0600-\u06FF-]/g, '') // Allow Arabic characters
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-');
-  };
-
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const title = e.target.value;
     setFormData({
       ...formData,
       title,
-      slug: formData.slug === "" || formData.slug === generateSlug(formData.title) 
-        ? generateSlug(title) 
+      slug: formData.slug === "" || formData.slug === generateArticleSlug(formData.title)
+        ? generateArticleSlug(title)
         : formData.slug
     });
   };
