@@ -25,6 +25,7 @@ export default function Footer() {
         <nav aria-label="روابط أسفل الصفحة"><h3>تعرّف علينا</h3><ul className="footer-links">{quickLinks.map(({ href, label }) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul></nav>
         <div className="footer-contact">
           <h3>تواصل معنا</h3>
+          <a href="tel:920019727" className="gap-2" aria-label="الرقم الموحد 920019727"><Phone size={15} className="text-gold-light shrink-0" aria-hidden="true" /><span>الرقم الموحد:</span><span dir="ltr" className="text-white font-semibold">920019727</span></a>
           <a href="tel:+966544406986" className="gap-2"><Phone size={15} className="text-gold-light shrink-0" aria-hidden="true" /><span dir="ltr">+966 54 440 6986</span></a>
           <a href="mailto:info@swl-lawfirm.com.sa" className="footer-email gap-2" aria-label="راسلنا عبر البريد الإلكتروني" title="info@swl-lawfirm.com.sa"><Mail size={15} className="text-gold-light shrink-0" aria-hidden="true" /><span dir="ltr">info@swl-lawfirm.com.sa</span></a>
         </div>

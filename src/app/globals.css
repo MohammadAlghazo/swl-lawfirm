@@ -186,7 +186,7 @@ textarea { resize: none; }
   .footer-grid > nav, .footer-branches, .footer-brand > p, .footer-brand [aria-label="حسابات التواصل الاجتماعي"], .footer-contact h3 { display: none; }
   .footer-brand { text-align: center; }
   .footer-brand > a { font-size: 16px; line-height: 1.8; }
-  .footer-contact { display: flex; justify-content: center; align-items: center; gap: 16px; }
+  .footer-contact { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 16px; }
   .footer-contact .footer-email { width: 44px; justify-content: center; }
   .footer-contact .footer-email span { display: none; }
   .footer-bottom { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 8px 0 0 56px; margin-top: 8px; }

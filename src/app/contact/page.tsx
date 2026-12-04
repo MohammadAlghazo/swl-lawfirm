@@ -22,6 +22,13 @@ export default function ContactPage() {
         <div>
           <h2 className="text-2xl font-bold mb-5">نحن بالقرب منك</h2><p className="text-slate-600 leading-loose mb-6">يمكنك الاتصال بنا مباشرة، أو إرسال رسالة عبر النموذج.</p>
           <div className="space-y-5 mb-8">
+            <a href="tel:920019727" className="group flex items-start gap-4 py-3 hover:text-gold-dark transition-colors">
+              <Phone size={23} className="text-gold-dark shrink-0 mt-1" aria-hidden="true" />
+              <div>
+                <p className="text-xs font-semibold text-slate-500 mb-0.5">الرقم الموحد</p>
+                <span dir="ltr" className="text-xl font-bold inline-block group-hover:text-gold-dark transition-colors">920019727</span>
+              </div>
+            </a>
             <a href="tel:+966544406986" className="flex items-center gap-4 py-3 hover:text-gold-dark transition-colors"><Phone size={23} className="text-gold-dark shrink-0" aria-hidden="true" /><span dir="ltr" className="text-lg font-semibold">+966 54 440 6986</span></a>
             <a href="mailto:info@swl-lawfirm.com.sa" className="flex items-center gap-4 py-3 hover:text-gold-dark transition-colors"><Mail size={23} className="text-gold-dark shrink-0" aria-hidden="true" /><span dir="ltr" className="break-all">info@swl-lawfirm.com.sa</span></a>
             <div className="flex items-start gap-4 py-3"><Clock size={23} className="text-gold-dark shrink-0 mt-1" aria-hidden="true" /><div><p className="font-semibold">الأحد – الخميس</p><p className="text-slate-600">٨ صباحاً – ٥ مساءً</p></div></div>
